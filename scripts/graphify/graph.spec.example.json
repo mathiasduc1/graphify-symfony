@@ -1,0 +1,14 @@
+{
+  "branch": "main",
+  "ast": [
+    {"path": "src", "suffixes": [".php"]},
+    {"path": "config", "suffixes": [".php"]}
+  ],
+  "symfony": {
+    "app_dir": ".",
+    "exec": [],
+    "docker_mount": null,
+    "kernel_container": "App_KernelDevDebugContainer"
+  },
+  "deptrac": null
+}
