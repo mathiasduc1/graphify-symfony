@@ -1,0 +1,4 @@
+registration_register:
+    path: /registrations
+    controller: App\Registration\RegistrationController
+    methods: [POST]

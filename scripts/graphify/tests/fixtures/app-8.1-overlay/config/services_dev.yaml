@@ -1,0 +1,11 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    # Symfony 8.1+: one stack decorating every service tagged app.notifier.
+    notification_notifier_stack:
+        decorates_tag: app.notifier
+        stack:
+            - App\Notification\NotifierWithLog: ~
+            - App\Notification\NotifierWithRetry: ~

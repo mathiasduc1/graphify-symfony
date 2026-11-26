@@ -1,0 +1,26 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    App\:
+        resource: '../src/'
+        exclude:
+            - '../src/Kernel.php'
+
+    # A named composition: presentation, then access, then the handling stack.
+    registration_register_use_case:
+        stack:
+            - App\Registration\RegisterWithPresentation: ~
+            - App\Registration\RegisterWithAccessGuard: ~
+            - '@registration_register_handling'
+
+    # Referenced by the stack above: its frames are cloned there, not shared.
+    registration_register_handling:
+        stack:
+            - App\Registration\RegisterWithTransaction: ~
+            - App\Registration\Register: ~
+
+    App\Registration\RegistrationController:
+        arguments:
+            $useCase: '@registration_register_use_case'
