@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# Build and query the code graph of this repository: graphify's PHP AST plus the
+# Symfony layer read from the compiled container, the router and deptrac.
+set -euo pipefail
+unset GRAPHIFY_OUT
+
+common_dir="$(git rev-parse --path-format=absolute --git-common-dir)"
+root="$(cd "$common_dir/.." && pwd -P)"
+tool_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+out="${CODE_GRAPH_OUT:-$root/graphify-out}"
+if [[ "$out" != /* ]]; then
+  echo "CODE_GRAPH_OUT must be an absolute path: $out" >&2
+  exit 64
+fi
+export CODE_GRAPH_OUT="$out"
+venv="$out/.venv"
+python="$venv/bin/python"
+graph="$out/graph.json"
+
+usage() {
+  echo "usage: code-graph install|status|rebuild [--force]|query|path|explain|affected|test" >&2
+}
+
+require_tooling() {
+  if [[ ! -x "$python" ]]; then
+    echo "graphify tooling is not installed: run $tool_dir/code-graph install" >&2
+    exit 2
+  fi
+}
+
+require_graph() {
+  if [[ ! -f "$graph" ]]; then
+    echo "no graph at $graph: work with the sources, or ask for a rebuild" >&2
+    exit 3
+  fi
+}
+
+is_recent_python() {
+  "$1" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' >/dev/null 2>&1
+}
+
+create_venv_with() {
+  "$1" -m venv "$venv"
+  "$python" -m pip install --quiet --upgrade pip
+  "$python" -m pip install --quiet -r "$tool_dir/requirements.txt"
+}
+
+create_venv() {
+  if [[ -n "${CODE_GRAPH_PYTHON:-}" ]]; then
+    if is_recent_python "$CODE_GRAPH_PYTHON"; then
+      create_venv_with "$CODE_GRAPH_PYTHON"
+      return
+    fi
+  elif command -v uv >/dev/null 2>&1; then
+    uv venv --clear --quiet --python 3.13 "$venv"
+    uv pip install --quiet --python "$python" -r "$tool_dir/requirements.txt"
+    return
+  elif command -v python3 >/dev/null 2>&1 && is_recent_python python3; then
+    create_venv_with python3
+    return
+  fi
+  echo "graphify tooling needs Python 3.11+: install uv (https://docs.astral.sh/uv/) or set CODE_GRAPH_PYTHON to a Python 3.11+ interpreter" >&2
+  exit 2
+}
+
+command="${1:-}"
+[[ $# -gt 0 ]] && shift
+
+case "$command" in
+  install)
+    mkdir -p "$out"
+    create_venv
+    ;;
+  status|rebuild)
+    require_tooling
+    PYTHONPATH="$tool_dir" exec "$python" -m codegraph "$command" "$@"
+    ;;
+  query|path|explain|affected)
+    require_tooling
+    require_graph
+    exec "$python" -m graphify "$command" "$@" --graph "$graph"
+    ;;
+  test)
+    require_tooling
+    exec "$python" -m unittest discover -s "$tool_dir/tests" -t "$tool_dir"
+    ;;
+  *)
+    usage
+    exit 64
+    ;;
+esac
