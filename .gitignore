@@ -1,0 +1,7 @@
+graphify-out/
+__pycache__/
+.idea/
+.DS_Store
+.superpowers/
+scripts/graphify/tests/fixtures/app/vendor/
+scripts/graphify/tests/fixtures/app/var/
