@@ -12,7 +12,6 @@ if [[ "$out" != /* ]]; then
   echo "CODE_GRAPH_OUT must be an absolute path: $out" >&2
   exit 64
 fi
-export CODE_GRAPH_OUT="$out"
 venv="$out/.venv"
 python="$venv/bin/python"
 graph="$out/graph.json"
