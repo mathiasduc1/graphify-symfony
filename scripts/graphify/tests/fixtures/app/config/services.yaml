@@ -24,3 +24,23 @@ services:
     App\Registration\RegistrationController:
         arguments:
             $useCase: '@registration_register_use_case'
+
+    # Starts with a referenced stack, then is decorated from outside the stack.
+    registration_replay_use_case:
+        stack:
+            - '@registration_register_handling'
+
+    registration_replay_audit:
+        class: App\Registration\RegisterWithAudit
+        decorates: registration_replay_use_case
+
+    # Starts with a plain service reference.
+    registration_import_use_case:
+        stack:
+            - '@App\Registration\RegisterWithAccessGuard'
+            - App\Registration\Register: ~
+
+    App\Registration\RegistrationReplayController:
+        arguments:
+            $replay: '@registration_replay_use_case'
+            $import: '@registration_import_use_case'

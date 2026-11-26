@@ -2,3 +2,8 @@ registration_register:
     path: /registrations
     controller: App\Registration\RegistrationController
     methods: [POST]
+
+registration_replay:
+    path: /registrations/replay
+    controller: App\Registration\RegistrationReplayController
+    methods: [POST]

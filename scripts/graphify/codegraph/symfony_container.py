@@ -216,9 +216,24 @@ def _workflows(container: _Container, psr4, source_file: str) -> dict:
     return result
 
 
+def _places(collection: ElementTree.Element) -> list[str]:
+    """Place names of a transition side: plain strings up to Symfony 7.3, Arc(place, weight) since 7.4."""
+    places = []
+    for argument in collection.findall(f"{NAMESPACE}argument"):
+        if argument.get("type") == "collection":
+            places.extend(_places(argument))
+        elif argument.get("type") == "service":
+            arc = argument.find(f"{NAMESPACE}service/{NAMESPACE}argument")
+            if arc is not None and arc.text:
+                places.append(arc.text.strip())
+        elif argument.text:
+            places.append(argument.text.strip())
+    return places
+
+
 def _texts_or_self(argument: ElementTree.Element) -> list[str]:
     if argument.get("type") == "collection":
-        return _texts(argument)
+        return _places(argument)
     return [argument.text.strip()] if argument.text else []
 
 
@@ -243,11 +258,12 @@ TAG_DECORATOR_CLONE = ".stack."
 def _declared_stack(container: _Container, alias_id: str, target_id: str) -> str | None:
     """The declared stack name behind a stack alias, or None if the alias is not a stack.
 
-    Symfony compiles a stack X into frames .X.0, .X.1... and keeps X as an alias of .X.0.
-    Since 8.1 a stack with decorates_tag is cloned per tagged service T as .stack.T.X,
-    itself compiled the same way; the declaration X then has no alias of its own.
+    Symfony compiles a stack X into frames named after X and keeps X as an alias of its first
+    frame: .X.0, or .X.0.B.0 when the stack starts with stack B, or .X.0<id> when it starts with
+    a plain service reference. Since 8.1 a stack with decorates_tag is cloned per tagged service
+    T as .stack.T.X, itself compiled the same way; the declaration X then has no alias of its own.
     """
-    if target_id != f".{alias_id}.0":
+    if not target_id.startswith(f".{alias_id}.0"):
         return None
     if not alias_id.startswith(TAG_DECORATOR_CLONE):
         return alias_id
@@ -257,17 +273,34 @@ def _declared_stack(container: _Container, alias_id: str, target_id: str) -> str
     return rest[max(splits) + 1:] if splits else None
 
 
+def _stack_entries(container: _Container):
+    """(stack id, id of its first frame) candidates, one per alias.
+
+    The stack id is an alias of its first frame, unless the stack is itself decorated: the alias
+    then points to the outermost decorator, and the '<decorator>.inner' chain leads to the frame.
+    """
+    for alias_id, target_id in container.aliases.items():
+        current, seen = target_id, set()
+        while not current.startswith(f".{alias_id}.0") and current not in seen:
+            seen.add(current)
+            inner = f"{current}.inner"
+            if inner not in container.aliases:
+                break
+            current = container.aliases[inner]
+        yield alias_id, current
+
+
 def _stack_graph(container: _Container, node_ids: dict[str, str], source_file: str) -> dict:
     result = fragment.empty()
     stacks: dict[str, str] = {}
-    for alias_id, target_id in container.aliases.items():
-        name = _declared_stack(container, alias_id, target_id)
-        if name is None:
+    for compiled, first_frame in _stack_entries(container):
+        name = _declared_stack(container, compiled, first_frame)
+        if name is None or compiled in stacks:
             continue
-        stacks[alias_id] = name
+        stacks[compiled] = name
         stack_node = make_id("symfony_stack", name)
         result["nodes"].append(fragment.node(stack_node, f"stack {name}", source_file))
-        outer = container.resolve(target_id)
+        outer = container.resolve(compiled)
         if outer in node_ids:
             result["edges"].append(fragment.edge(stack_node, node_ids[outer], "aliases", source_file))
     all_ids = list(container.elements) + list(container.aliases)

@@ -11,6 +11,8 @@ SOURCE = "var/cache/dev/App_KernelDevDebugContainer.xml"
 USE_CASE = "registration_register_use_case"
 HANDLING = "registration_register_handling"
 NOTIFIER_STACK = "notification_notifier_stack"
+REPLAY = "registration_replay_use_case"
+IMPORT = "registration_import_use_case"
 
 
 def fixture_psr4() -> Psr4Map:
@@ -68,6 +70,32 @@ class NamedStackContract:
     def test_controller_injects_outer_frame(self):
         self.assertIn((sid("App\\Registration\\RegistrationController"), "injects", sid(f".{USE_CASE}.0")), self.relations)
 
+    def test_a_stack_starting_with_a_referenced_stack(self):
+        self.assertEqual(f"stack {REPLAY}", self.labels[stack(REPLAY)])
+        self.assertIn((stack(REPLAY), "includes_stack", stack(HANDLING)), self.relations)
+
+    def test_a_decorated_stack_aliases_its_decorator(self):
+        self.assertIn((stack(REPLAY), "aliases", sid("registration_replay_audit")), self.relations)
+        self.assertIn((sid("registration_replay_audit"), "decorates", sid(f".{REPLAY}.0.{HANDLING}.0")), self.relations)
+
+    def test_a_stack_starting_with_a_service_reference(self):
+        self.assertEqual(f"stack {IMPORT}", self.labels[stack(IMPORT)])
+        self.assertIn((stack(IMPORT), "aliases", sid(f".{IMPORT}.0App\\Registration\\RegisterWithAccessGuard")), self.relations)
+        self.assertFalse(any(source == stack(IMPORT) and relation == "includes_stack" for source, relation, _ in self.relations))
+
+    def test_a_routed_message_from_a_real_compile(self):
+        transport = make_id("symfony_transport", "async")
+        message = fixture_psr4().class_node_id("App\\Registration\\RegistrationConfirmed")
+        self.assertIn((message, "routes_to", transport), self.relations)
+
+    def test_a_workflow_from_a_real_compile(self):
+        workflow = make_id("symfony_workflow", "registration")
+        pending = make_id("symfony_workflow", "registration", "pending")
+        confirmed = make_id("symfony_workflow", "registration", "confirmed")
+        self.assertIn((workflow, "contains", pending), self.relations)
+        self.assertIn((pending, "transitions_to", confirmed), self.relations)
+        self.assertIn((workflow, "supports", fixture_psr4().class_node_id("App\\Registration\\Registration")), self.relations)
+
     def test_a_stack_edge_is_a_deterministic_symfony_edge(self):
         for edge in self.fragment["edges"]:
             if edge["relation"] == "includes_stack":
@@ -86,7 +114,7 @@ class Symfony81StackTest(NamedStackContract, unittest.TestCase):
 
     def test_decorates_tag_stack_is_one_node(self):
         stack_nodes = [node_id for node_id in self.labels if node_id.startswith("symfony_stack_")]
-        self.assertEqual(sorted([stack(USE_CASE), stack(HANDLING), stack(NOTIFIER_STACK)]), sorted(stack_nodes))
+        self.assertEqual(sorted(stack(name) for name in (USE_CASE, HANDLING, REPLAY, IMPORT, NOTIFIER_STACK)), sorted(stack_nodes))
         self.assertEqual(f"stack {NOTIFIER_STACK}", self.labels[stack(NOTIFIER_STACK)])
         for tagged in ("App\\Notification\\EmailNotifier", "App\\Notification\\SmsNotifier"):
             self.assertIn((stack(NOTIFIER_STACK), "aliases", sid(f"..stack.{tagged}.{NOTIFIER_STACK}.0")), self.relations)

@@ -54,6 +54,12 @@ class ConfigTest(unittest.TestCase):
                                      "symfony": {"kernel_container": "Acme_KernelDevDebugContainer"}}))
         self.assertEqual("var/cache/dev/Acme_KernelDevDebugContainer.xml", spec.container_xml)
 
+    def test_cache_dir_is_configurable(self):
+        spec = load_spec(self.write({"branch": "main", "ast": [{"path": "app/src", "suffixes": [".php"]}],
+                                     "symfony": {"app_dir": "app", "cache_dir": "var/build/dev"}}))
+        self.assertEqual("app/var/build/dev/App_KernelDevDebugContainer.xml", spec.container_xml)
+        self.assertEqual("app/var/build/dev/App_KernelDevDebugContainerCompiler.log", spec.compiler_log)
+
     def test_missing_spec_explains_the_copy(self):
         with self.assertRaises(SpecError) as raised:
             load_spec(self.path)

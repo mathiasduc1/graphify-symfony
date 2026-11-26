@@ -100,8 +100,10 @@ def rebuild(cwd: Path, force: bool) -> int:
         container_xml = root / spec.container_xml
         if not container_xml.exists():
             raise RuntimeFailure(
-                f"compiled container not found at {container_xml} after the cache warm-up: "
-                "set symfony.kernel_container in graph.spec.json when the kernel is not App\\Kernel"
+                f"compiled container not found at {container_xml} after the cache warm-up. In graph.spec.json, "
+                "set symfony.kernel_container when the kernel is not App\\Kernel, and symfony.cache_dir when the dev "
+                "cache is not in var/cache/dev (APP_CACHE_DIR, getCacheDir()); the file must be readable from this "
+                "checkout (not in a Docker named volume), and only a debug kernel writes it (APP_DEBUG=1)"
             )
         compiler_log = root / spec.compiler_log
         ensure_same_compile(container_xml, compiler_log)

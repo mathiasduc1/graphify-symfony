@@ -32,5 +32,22 @@
             "compiler_class": "Symfony\\Component\\Routing\\RouteCompiler",
             "utf8": true
         }
+    },
+    "registration_replay": {
+        "path": "\/registrations\/replay",
+        "pathRegex": "{^\/registrations\/replay$}sDu",
+        "host": "ANY",
+        "hostRegex": "",
+        "scheme": "ANY",
+        "method": "POST",
+        "class": "Symfony\\Component\\Routing\\Route",
+        "defaults": {
+            "_controller": "App\\Registration\\RegistrationReplayController"
+        },
+        "requirements": "NO CUSTOM",
+        "options": {
+            "compiler_class": "Symfony\\Component\\Routing\\RouteCompiler",
+            "utf8": true
+        }
     }
 }

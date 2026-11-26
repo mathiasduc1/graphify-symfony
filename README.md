@@ -70,14 +70,19 @@ Depuis la racine de votre projet :
 
 ```bash
 git clone https://github.com/mathiasduc1/graphify-symfony /tmp/graphify-symfony
+mkdir -p scripts
 cp -R /tmp/graphify-symfony/scripts/graphify scripts/graphify
 cp scripts/graphify/graph.spec.example.json scripts/graphify/graph.spec.json
 echo "graphify-out/" >> .gitignore
 ```
 
-Remplissez `scripts/graphify/graph.spec.json` (voir plus bas), versionnez le dossier, puis :
+Remplissez `scripts/graphify/graph.spec.json` (voir plus bas), puis commitez le dossier et le `.gitignore` :
+`rebuild` refuse un checkout qui a des modifications suivies. Commitez ou ignorez aussi les fichiers que
+l'installation de l'application a pu générer sous `config/` (par exemple `config/reference.php`).
 
 ```bash
+git add scripts/graphify .gitignore
+git commit -m "Ajoute le graphe de code"
 scripts/graphify/code-graph install
 scripts/graphify/code-graph rebuild
 ```
@@ -120,6 +125,7 @@ cp /tmp/graphify-symfony/SKILL.md .claude/skills/code-graph/SKILL.md
 | `symfony.exec` | le préfixe qui exécute une commande dans l'application : `[]` en local |
 | `symfony.docker_mount` | facultatif : `{"container": "…", "path": "…"}` vérifie que le conteneur monte bien ce checkout |
 | `symfony.kernel_container` | le nom du conteneur compilé ; à changer si le kernel n'est pas `App\Kernel` |
+| `symfony.cache_dir` | le cache `dev`, relatif à `app_dir` (`var/cache/dev` par défaut) ; il doit être lisible depuis ce checkout, pas dans un volume Docker nommé |
 | `deptrac` | facultatif : `{"command": […], "configs": [{"path", "suffixes", "glob"}]}` |
 
 L'application tourne dans Docker Compose, dans un sous-dossier `app/`, avec deptrac :
@@ -171,8 +177,9 @@ configuration ; `CODE_GRAPH_PYTHON` choisit l'interpréteur de `install`.
 - des fichiers non suivis existent sous les chemins `ast`, sous `<app_dir>/config` ou en `<app_dir>/.env.local` :
   ils nourrissent l'AST ou le conteneur ;
 - le conteneur Docker n'est pas démarré ou ne monte pas ce checkout (si `docker_mount` est configuré) ;
-- le conteneur compilé ou son journal de compilation manque après le `cache:warmup`, ou ils ne viennent pas de la
-  même compilation (plus de 120 secondes d'écart) ;
+- le conteneur compilé ou son journal de compilation manque après le `cache:warmup` (kernel, `cache_dir`, ou un
+  kernel sans debug : seul `APP_DEBUG=1` écrit ce fichier), ou ils ne viennent pas de la même compilation (plus de
+  120 secondes d'écart) ;
 - la version installée de graphify n'est pas celle épinglée ;
 - une autre reconstruction tourne sur ce checkout ;
 - le checkout change pendant la reconstruction : les gardes sont revérifiées juste avant la publication.

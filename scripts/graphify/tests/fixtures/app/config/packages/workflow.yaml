@@ -1,0 +1,15 @@
+framework:
+    workflows:
+        registration:
+            type: state_machine
+            marking_store:
+                type: method
+                property: status
+            supports:
+                - App\Registration\Registration
+            initial_marking: pending
+            places: [pending, confirmed]
+            transitions:
+                confirm:
+                    from: pending
+                    to: confirmed

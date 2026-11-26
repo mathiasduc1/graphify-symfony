@@ -5,6 +5,7 @@ from pathlib import Path
 
 SPEC_PATH = Path(__file__).resolve().parents[1] / "graph.spec.json"
 DEFAULT_KERNEL_CONTAINER = "App_KernelDevDebugContainer"
+DEFAULT_CACHE_DIR = "var/cache/dev"
 
 
 class SpecError(RuntimeError):
@@ -42,7 +43,7 @@ def load_spec(path: Path = SPEC_PATH) -> Spec:
     symfony = raw.get("symfony") or {}
     app_dir = posixpath.normpath(symfony.get("app_dir") or ".")
     kernel = symfony.get("kernel_container") or DEFAULT_KERNEL_CONTAINER
-    cache = _in_app(app_dir, "var/cache/dev")
+    cache = _in_app(app_dir, symfony.get("cache_dir") or DEFAULT_CACHE_DIR)
     guarded = []
     for candidate in [entry["path"] for entry in raw["ast"]] + [_in_app(app_dir, "config"), _in_app(app_dir, ".env.local")]:
         candidate = posixpath.normpath(candidate)

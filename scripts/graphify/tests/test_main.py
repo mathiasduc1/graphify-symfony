@@ -123,7 +123,8 @@ class RebuildTest(unittest.TestCase):
         (self.root / "var" / "cache" / "dev" / "App_KernelDevDebugContainer.xml").unlink()
         code, errors = self.rebuild()
         self.assertEqual(1, code)
-        self.assertIn("kernel_container", errors)
+        for cause in ("kernel_container", "cache_dir", "APP_DEBUG"):
+            self.assertIn(cause, errors)
 
 
 if __name__ == "__main__":
